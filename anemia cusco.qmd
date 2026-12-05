@@ -1,0 +1,196 @@
+---
+title: "anemia"
+format: html
+editor: visual
+---
+
+## **Indicadores Niños 2023 - Final (Base de Datos HIS/Minsa ) – Anemia (OMS 2024)**
+
+```{r}
+library(tidyverse)
+library(readxl)
+library(here)
+library(knitr)
+library(epiR)
+```
+
+# A) Primera parte (Semana 1): Organización, datos y resumen inicial
+
+En la **Semana 1** configuramos el espacio de trabajo y el repositorio, organizamos la base de datos de anemia infantil en **Cusco** (niños de 6 a 35 meses, base INS/MINSA 2023) y revisamos sus primeros estadísticos descriptivos y una visualización rápida para tener una representación clara de cada partecita
+
+```{r}
+ruta_excel <- here("data", "5474586 1 indic ninos a diciembre 2023 peru oms 2024.xlsx")
+file.exists(ruta_excel)
+```
+
+## 
+
+```{r}
+# Datos oficiales de anemia en niños de 6 a 35 meses – Cusco (2023)
+anemia_cusco <- tibble::tibble(
+  provincia = c("Paucartambo", "Paruro", "La Convención", "Quispicanchi", "Acomayo", "Urubamba"),
+  distritos = c(6, 9, 14, 12, 7, 7),
+  evaluados = c(1779, 804, 7531, 3471, 691, 1867),
+  casos_anemia = c(630, 234, 2051, 945, 171, 366),
+  mediana_distrital_pct = c(31.42, 15.38, 24.05, 29.22, 19.05, 18.39)
+) |>
+  mutate(
+    prevalencia_pct = round(casos_anemia / evaluados * 100, 2)
+  )
+```
+
+# Tabla 1: Resumen descriptivo por provincia
+
+```{r}
+kable(
+  anemia_cusco,
+  col.names = c(
+    "Provincia",
+    "Distritos",
+    "Evaluados",
+    "Casos anemia",
+    "Mediana distrital (%)",
+    "Prevalencia (%)"
+  ),
+  caption = "Tabla 1. Anemia en niños de 6 a 35 meses en provincias de Cusco (2023)"
+)
+
+# Gráfico: Prevalencia ponderada por provincia
+ggplot(anemia_cusco, aes(x = reorder(provincia, prevalencia_pct), y = prevalencia_pct)) +
+  geom_col(fill = "#2E86C1", width = 0.6) +
+  geom_text(aes(label = paste0(prevalencia_pct, "%")), hjust = -0.15, fontface = "bold", size = 3.5) +
+  coord_flip() +
+  ylim(0, 42) +
+  labs(
+    title = "Anemia por provincia en Cusco (6 a 35 meses, 2023)",
+    x = NULL,
+    y = "Prevalencia ponderada (%)"
+  ) +
+  theme_minimal()
+```
+
+# B) Segunda parte (Semana 5): Visualización de Datos con `ggplot2`
+
+En la **Semana 5** profundizamos en la exploración visual mediante `ggplot2`, aplicando cinco tipos de gráficos distintos para analizar la magnitud, volumen, dispersión y carga territorial de la anemia infantil en las 6 provincias evaluadas de Cusco.
+
+## Gráfico 1: Prevalencia vs. promedio regional (Gráfico Lollipop)
+
+Comparamos la prevalencia ponderada de cada provincia frente al promedio simple de las seis provincias (línea roja punteada) para identificar rápidamente las zonas prioritarias.
+
+```{r}
+promedio_prev <- mean(anemia_cusco$prevalencia_pct)
+
+ggplot(anemia_cusco, aes(x = reorder(provincia, prevalencia_pct), y = prevalencia_pct)) +
+  geom_segment(aes(xend = provincia, y = 0, yend = prevalencia_pct), color = "gray60", linewidth = 1.2) +
+  geom_point(size = 5, color = "#C0392B") +
+  geom_hline(yintercept = promedio_prev, linetype = "dashed", color = "#1F618D", linewidth = 0.9) +
+  geom_text(aes(label = paste0(prevalencia_pct, "%")), hjust = -0.35, size = 3.5, fontface = "bold") +
+  coord_flip() +
+  ylim(0, 42) +
+  labs(
+    title = "Prevalencia de anemia frente al promedio regional",
+    subtitle = paste0("Línea azul: promedio de las 6 provincias (", round(promedio_prev, 1), "%)"),
+    x = NULL,
+    y = "Prevalencia ponderada (%)"
+  ) +
+  theme_minimal()
+```
+
+Paucartambo (35.41%) y Paruro (29.10%) superan ampliamente el promedio regional, consolidándose como las provincias con mayor intensidad proporcional del problema.
+
+## Gráfico 2: Prevalencia ponderada vs. Mediana distrital (Barras agrupadas)
+
+Contrastamos la prevalencia global de cada provincia frente a su mediana distrital para detectar desigualdades internas entre distritos.
+
+```{r}
+anemia_cusco |>
+  select(provincia, `Prevalencia (%)` = prevalencia_pct, `Mediana distrital (%)` = mediana_distrital_pct) |>
+  pivot_longer(cols = -provincia, names_to = "indicador", values_to = "valor") |>
+  ggplot(aes(x = reorder(provincia, valor), y = valor, fill = indicador)) +
+  geom_col(position = "dodge", width = 0.7) +
+  scale_fill_manual(values = c("#5DADE2", "#1B4F72")) +
+  coord_flip() +
+  labs(
+    title = "Comparación entre Prevalencia Ponderada y Mediana Distrital",
+    x = NULL,
+    y = "Porcentaje (%)",
+    fill = "Indicador"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+En provincias como Paruro, la diferencia marcada entre la prevalencia ponderada (29.10%) y la mediana distrital (15.38%) sugiere que pocos distritos con mayor población concentran gran parte de los casos.
+
+## Gráfico 3: Volumen total de niños evaluados: Con anemia vs. Sin anemia (Barras apiladas)
+
+Visualizamos el volumen absoluto de atención para diferenciar entre las provincias con mayor porcentaje y aquellas con mayor cantidad real de niños afectados.
+
+```{r}
+anemia_cusco |>
+  mutate(sin_anemia = evaluados - casos_anemia) |>
+  select(provincia, `Con anemia` = casos_anemia, `Sin anemia` = sin_anemia) |>
+  pivot_longer(cols = -provincia, names_to = "estado", values_to = "ninos") |>
+  ggplot(aes(x = reorder(provincia, ninos, sum), y = ninos, fill = estado)) +
+  geom_col(width = 0.65) +
+  scale_fill_manual(values = c("Con anemia" = "#E74C3C", "Sin anemia" = "#AED6F1")) +
+  coord_flip() +
+  labs(
+    title = "Volumen de niños evaluados según diagnóstico de anemia",
+    x = NULL,
+    y = "Número de niños (6 a 35 meses)",
+    fill = "Diagnóstico"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+Aunque Paucartambo tiene el porcentaje más alto, **La Convención** (2,051 casos) y **Quispicanchi** (945 casos) concentran el mayor volumen absoluto de niños con anemia debido a su gran tamaño poblacional.
+
+## Gráfico 4: Relación entre niños evaluados y casos de anemia (Dispersión y burbujas)
+
+Evaluamos la relación lineal entre el total de niños evaluados y los casos diagnosticados, representando con el tamaño del punto la cantidad de distritos y con el color la prevalencia.
+
+```{r}
+ggplot(anemia_cusco, aes(x = evaluados, y = casos_anemia)) +
+  geom_smooth(method = "lm", se = FALSE, color = "gray50", linetype = "dashed") +
+  geom_point(aes(size = distritos, color = prevalencia_pct), alpha = 0.85) +
+  geom_text(aes(label = provincia), vjust = -1.1, size = 3.3, fontface = "bold") +
+  scale_color_gradient(low = "#F7DC6F", high = "#922B21") +
+  expand_limits(y = 2400, x = 8200) +
+  labs(
+    title = "Relación entre niños evaluados y casos de anemia",
+    subtitle = "Tamaño = N° de distritos | Color = Prevalencia (%)",
+    x = "Total de niños evaluados",
+    y = "Casos de anemia",
+    size = "Distritos",
+    color = "Prevalencia (%)"
+  ) +
+  theme_minimal()
+```
+
+xiste una relación lineal positiva clara: a mayor número de niños evaluados, mayor número de casos detectados. Las provincias ubicadas por encima de la línea punteada (como Paucartambo) presentan más casos de los esperados para su volumen de evaluación.
+
+## Gráfico 5: Carga promedio de casos de anemia por distrito (Barras con gradiente)
+
+Calculamos el promedio de niños con anemia por cada distrito de la provincia para estimar la presión operativa sobre los establecimientos de salud locales.
+
+```{r}
+anemia_cusco |>
+  mutate(casos_por_distrito = round(casos_anemia / distritos, 1)) |>
+  ggplot(aes(x = reorder(provincia, casos_por_distrito), y = casos_por_distrito, fill = casos_por_distrito)) +
+  geom_col(width = 0.6) +
+  geom_text(aes(label = casos_por_distrito), hjust = -0.2, fontface = "bold", size = 3.5) +
+  scale_fill_gradient(low = "#F5B041", high = "#A93226") +
+  coord_flip() +
+  ylim(0, 175) +
+  labs(
+    title = "Carga promedio de casos de anemia por distrito",
+    x = NULL,
+    y = "Casos promedio por distrito"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+**La Convención** (146.5 casos/distrito) y **Paucartambo** (105 casos/distrito) soportan la mayor carga promedio por distrito, lo que orienta la asignación de suplementación con hierro y seguimiento nutricional.
