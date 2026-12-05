@@ -13,14 +13,6 @@ Este repositorio reúne los trabajos de agrupamiento de la PC 4.1 y de imputaci�
 
 Se utiliza la base complicaciones_pie_diab.csv, con 262 registros: 131 casos y 131 controles. En la PC 4.2 se imputan los datos faltantes de urea e hipertensión. Las complicaciones que no corresponden a los controles se mantienen sin imputar.
 
-## Integrantes y distribución del trabajo
-
-| Integrante | Parte asignada | Estado |
-| :--- | :--- | :--- |
-| [Apellido, Nombre 1] | [Ejemplo: Introducción y limpieza de datos] | En proceso |
-| [Apellido, Nombre 2] | [Ejemplo: Desarrollo / análisis] | Pendiente |
-| [Apellido, Nombre 3] | [Ejemplo: Gráficos y resultados] | Pendiente |
-| [Apellido, Nombre 4] | [Ejemplo: Conclusiones y revisión final] | Pendiente |
 
 ## Estructura del repositorio
 - **datos/:** Bases de datos o archivos fuente.
