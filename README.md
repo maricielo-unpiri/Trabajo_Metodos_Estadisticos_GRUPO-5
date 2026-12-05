@@ -1,7 +1,9 @@
 # GITHUB
 
 **Universidad:** Universidad Privada San Juan Bautista (UPSJB)  
+
 **Curso:** SISTEMATIZACIÓN METODOS ESTADISTICOS 
+
 **Docente:** VICENTE SEGUNDO CASTRO LOPEZ
 **Ciclo:** 2026-II  
 **Grupo:** GRUPO 5 
