@@ -1,0 +1,321 @@
+---
+title: "GRUPO 05 PC_4_2_Pie_diabetico"
+subtitle: "Sábado · Semana 14 · Imputación múltiple con MICE"
+author:
+  - "Humpiri Calla Marycielo Nelly"
+  - "Tambraico Castro Hugo"
+  - "Calderon Chancas Erika Milagros"
+---
+
+**Curso:** SISTEMATIZACIÓN Y MÉTODOS ESTADÍSTICOS\
+**Docente:** Dr. Castro López, Segundo Vicente
+
+## 1. Objetivo
+
+Se documentan la aplicación de imputación múltiple con MICE y la exploración de los datos imputados, utilizando la base del grupo 05, `complicaciones_pie_diab.csv`. Se identifican los faltantes, se seleccionan métodos según el tipo de variable y se revisan las cadenas, distribuciones y valores completados. Como aplicación posterior, se combinan regresiones logísticas de pertenencia al grupo caso.
+
+Se utilizan los faltantes existentes en el archivo. La base original se conserva sin modificaciones.
+
+## 2. Importación, selección y faltantes
+
+```{r}
+#| label: preparacion
+paquetes <- c("mice", "ggplot2", "knitr")
+faltan <- paquetes[!vapply(paquetes, requireNamespace, logical(1), quietly = TRUE)]
+if (length(faltan)) stop(paste0("Instala en la consola: install.packages(c(",
+  paste(sprintf('"%s"', faltan), collapse = ", "), "))"))
+library(mice)
+library(ggplot2)
+library(knitr)
+numero <- function(x, digitos = 2) formatC(x, format = "f", digits = digitos, decimal.mark = ",")
+valor_p <- function(x) ifelse(x < 0.001, "<0,001", numero(x, 3))
+theme_set(theme_minimal(base_size = 12))
+```
+
+```{r}
+#| label: importar-datos
+documento <- knitr::current_input(dir = TRUE)
+if ((length(documento) != 1L || is.na(documento) || !nzchar(documento)) &&
+    interactive() && requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable()) {
+  documento <- tryCatch(rstudioapi::getSourceEditorContext()$path, error = function(e) "")
+}
+ubicaciones <- getwd()
+if (length(documento) == 1L && !is.na(documento) && nzchar(documento))
+  ubicaciones <- unique(c(dirname(documento), ubicaciones))
+subcarpetas <- c("data", "data_para_estudiantes")
+carpetas <- unique(unlist(lapply(ubicaciones, function(d) {
+  raices <- unique(c(d, dirname(d), dirname(dirname(d))))
+  c(raices, unlist(lapply(raices, function(r) file.path(r, subcarpetas))))
+})))
+rutas <- file.path(carpetas, "complicaciones_pie_diab.csv")
+disponibles <- rutas[file.exists(rutas)]
+if (!length(disponibles) && interactive()) disponibles <- file.choose()
+if (!length(disponibles)) stop("Conserva complicaciones_pie_diab.csv junto al QMD o en la carpeta data del proyecto.")
+base <- read.csv(disponibles[1], fileEncoding = "UTF-8", check.names = FALSE,
+                 na.strings = c("", "NA"), stringsAsFactors = FALSE)
+variables <- c("edad", "sexo", "urea", "hipertensión", "grupo")
+stopifnot(all(variables %in% names(base)),
+          all(na.omit(base$grupo) %in% c("control", "caso")),
+          all(na.omit(base$sexo) %in% c("Femenino", "Masculino")),
+          all(na.omit(base[["hipertensión"]]) %in% c("No", "Sí")),
+          all(na.omit(base$urea) > 0), all(na.omit(base$edad) > 0))
+original <- base[variables]
+etiquetas <- c("Edad", "Sexo", "Urea", "Hipertensión", "Grupo")
+kable(data.frame(Aspecto = c("Registros", "Variables originales", "Variables seleccionadas"),
+                 Resultado = c(nrow(base), ncol(base), ncol(original))),
+      caption = "Dimensiones de la base del grupo")
+kable(data.frame(Variable = etiquetas, Observados = colSums(!is.na(original)),
+                 Faltantes = colSums(is.na(original)),
+                 Porcentaje_faltante = numero(100 * colSums(is.na(original)) / nrow(original))),
+      row.names = FALSE, caption = "Datos disponibles y faltantes en las variables seleccionadas")
+completos <- complete.cases(original)
+kable(data.frame(Situacion = c("Todos los registros", "Completos en las cinco variables",
+                                "Con al menos un dato faltante", "Celdas faltantes"),
+                 Cantidad = c(nrow(original), sum(completos), sum(!completos), sum(is.na(original)))),
+      caption = "Información disponible por registro")
+```
+
+La base tiene `r nrow(base)` registros y `r ncol(base)` variables: `r sum(base$grupo == "caso")` casos y `r sum(base$grupo == "control")` controles. En las cinco variables seleccionadas faltan 3 valores de urea y 4 de hipertensión; no se superponen, por lo que quedan 255 registros completos y 7 incompletos. Un NA no se interpreta como cero ni como ausencia de hipertensión.
+
+La selección incluye variables disponibles en ambos grupos y evita imputar automáticamente ausencias ligadas al diseño. Las complicaciones como úlcera y el número de complicaciones carecen de registro en los 131 controles; esos vacíos no se tratan como pérdidas comunes a todos los registros. Tampoco se utiliza el identificador constante ni se incorpora la duración de úlcera como predictor general. El CSV completo se conserva sin cambios.
+
+### 2.1. Patrones de datos faltantes
+
+```{r}
+#| label: patrones
+#| fig-cap: "Patrones de ausencia en las cinco variables seleccionadas. Cada fila representa un patrón; n indica cuántos registros lo presentan."
+patron <- apply(is.na(original), 1, function(x) paste(as.integer(x), collapse = ""))
+conteos <- sort(table(patron), decreasing = TRUE)
+mapa <- do.call(rbind, lapply(seq_along(conteos), function(i) {
+  bits <- strsplit(names(conteos)[i], "")[[1]]
+  data.frame(Patron = i, Variable = etiquetas,
+             Estado = ifelse(bits == "1", "Faltante", "Observado"))
+}))
+mapa$Variable <- factor(mapa$Variable, levels = etiquetas)
+ggplot(mapa, aes(Variable, factor(Patron, levels = rev(seq_along(conteos))), fill = Estado)) +
+  geom_tile(color = "white", linewidth = 0.4) +
+  scale_fill_manual(values = c(Observado = "#277B8F", Faltante = "#BE613D")) +
+  scale_y_discrete(labels = function(x) paste0("n = ", as.integer(conteos[as.integer(x)]))) +
+  labs(x = NULL, y = "Patrón de ausencia", fill = NULL) +
+  theme(legend.position = "bottom", panel.grid = element_blank())
+```
+
+Se observan tres patrones: 255 completos, 4 sin hipertensión y 3 sin urea. La edad, el sexo y el grupo están completos. Los tres faltantes de urea corresponden a controles masculinos y los cuatro de hipertensión a casos masculinos. Esta distribución motiva incluir sexo y grupo en el modelo de imputación, pero no demuestra el mecanismo de ausencia.
+
+### 2.2. Registros completos frente a incompletos
+
+```{r}
+#| label: comparar-grupos
+resumir <- function(ind) {
+  num <- vapply(c("edad", "urea"), function(v) {
+    x <- original[[v]][ind & !is.na(original[[v]])]
+    paste0(numero(mean(x)), " (", numero(sd(x)), "); n=", length(x))
+  }, character(1))
+  cat <- vapply(c("sexo", "hipertensión", "grupo"), function(v) {
+    x <- original[[v]][ind & !is.na(original[[v]])]
+    evento <- switch(v, sexo = "Masculino", hipertensión = "Sí", grupo = "caso")
+    paste0(sum(x == evento), "/", length(x), " (", numero(100 * mean(x == evento)), " %)")
+  }, character(1))
+  c(num, cat)
+}
+kable(data.frame(Variable = c("Edad: media (DE)", "Urea: media (DE)", "Sexo masculino",
+                               "Hipertensión: Sí", "Grupo caso"),
+                 Completos = resumir(completos), Incompletos = resumir(!completos)),
+      row.names = FALSE, caption = "Características observadas: denominadores según datos disponibles")
+```
+
+La desviación estándar describe dispersión; no es un intervalo de confianza. Los denominadores de los incompletos varían según la información observada. No se realizan pruebas para escoger el método de tratamiento de faltantes: con solo siete registros incompletos, la comparación es descriptiva.
+
+La imputación se plantea bajo MAR, es decir, después de considerar la información observada incluida en el modelo, la ausencia no depende adicionalmente del valor no observado. Esta hipótesis no se puede verificar solamente con el archivo. Un porcentaje bajo de faltantes no elimina la posibilidad de sesgo.
+
+## 3. Preparación y aplicación de MICE
+
+La edad se expresa por diez años. La urea se transforma con logaritmo de base 2 para expresar su asociación por duplicación y reducir su asimetría. Su unidad no está documentada en el CSV; no se le asigna una unidad supuesta. Todos sus valores observados son positivos (0,9–236), por lo que no se necesita sumar una constante.
+
+```{r}
+#| label: preparar-imputacion
+datos <- data.frame(
+  edad10 = base$edad / 10,
+  sexo = factor(base$sexo, levels = c("Femenino", "Masculino")),
+  log_urea = log2(base$urea),
+  hipertension = factor(base[["hipertensión"]], levels = c("No", "Sí")),
+  grupo = factor(base$grupo, levels = c("control", "caso"))
+)
+metodos <- c(edad10 = "", sexo = "", log_urea = "pmm", hipertension = "logreg", grupo = "")
+predictores <- mice::make.predictorMatrix(datos)
+diag(predictores) <- 0
+kable(data.frame(Variable = names(datos),
+                 Metodo = ifelse(metodos == "", "Sin imputar: completa", metodos),
+                 Faltantes = colSums(is.na(datos))),
+      row.names = FALSE, caption = "Método según el tipo y la disponibilidad de la variable")
+```
+
+PMM selecciona donantes observados con predicciones cercanas para imputar la urea transformada. Logreg utiliza un modelo logístico para imputar hipertensión, una variable binaria. Las variables completas participan como predictoras, pero no se reemplazan. El grupo se incorpora porque forma parte del modelo posterior.
+
+Se utilizan 20 imputaciones, 20 iteraciones y semilla 3. Las imputaciones son versiones alternativas de los mismos 262 registros; no representan pacientes adicionales.
+
+```{r}
+#| label: ejecutar-mice
+imputados <- mice::mice(datos, m = 20, maxit = 20, method = metodos,
+                        predictorMatrix = predictores, seed = 3, printFlag = FALSE)
+completadas <- mice::complete(imputados, "all")
+observados_intactos <- all(vapply(completadas, function(d) {
+  all(vapply(names(datos), function(v) {
+    obs <- !is.na(datos[[v]])
+    all(as.character(d[[v]][obs]) == as.character(datos[[v]][obs]))
+  }, logical(1)))
+}, logical(1)))
+n_eventos <- if (is.null(imputados$loggedEvents)) 0L else nrow(imputados$loggedEvents)
+stopifnot(length(completadas) == 20L, observados_intactos,
+          all(vapply(completadas, function(d) !anyNA(d), logical(1))))
+kable(data.frame(Comprobacion = c("Conjuntos completados", "Registros por conjunto",
+                                  "Valores observados conservados", "Eventos de MICE"),
+                 Resultado = c(length(completadas), nrow(datos),
+                                ifelse(observados_intactos, "Sí", "No"), n_eventos)),
+      caption = "Comprobaciones de la imputación")
+if (n_eventos > 0) kable(imputados$loggedEvents)
+```
+
+La ejecución registra `r n_eventos` incidencias y completa las siete celdas en cada versión. Conservar los datos observados y no registrar incidencias son controles de ejecución, no pruebas de que se hayan recuperado los valores verdaderos.
+
+## 4. Exploración de los datos imputados
+
+### 4.1. Evolución de las cadenas
+
+```{r}
+#| label: trazas
+#| fig-height: 6
+#| fig-cap: "Media y desviación estándar de las celdas imputadas por iteración. Cada línea corresponde a una cadena."
+tm <- as.data.frame.table(imputados$chainMean, responseName = "Valor")
+ts <- as.data.frame.table(sqrt(imputados$chainVar), responseName = "Valor")
+names(tm)[1:3] <- names(ts)[1:3] <- c("Variable", "Iteracion", "Cadena")
+tm$Estadistico <- "Media"
+ts$Estadistico <- "Desviación estándar"
+trazas <- rbind(tm, ts)
+trazas <- trazas[as.character(trazas$Variable) %in% c("log_urea", "hipertension") & is.finite(trazas$Valor), ]
+trazas$Iteracion <- as.integer(as.character(trazas$Iteracion))
+trazas$Estadistico <- factor(trazas$Estadistico, levels = c("Media", "Desviación estándar"))
+ggplot(trazas, aes(Iteracion, Valor, group = Cadena, color = Cadena)) +
+  geom_line(alpha = 0.6, linewidth = 0.45) +
+  facet_wrap(vars(Variable, Estadistico), scales = "free_y", ncol = 2) +
+  scale_x_continuous(breaks = c(1, 5, 10, 15, 20)) +
+  labs(x = "Iteración", y = "Resumen en la escala de imputación") +
+  theme(legend.position = "none")
+```
+
+Se examinan la mezcla de las cadenas y la posible presencia de tendencias sostenidas. La media de hipertensión usa códigos internos No = 1 y Sí = 2: no es una presión arterial. Sus saltos son esperables al resumir solo cuatro categorías imputadas. También hay variación importante en urea porque cada cadena resume solo tres valores. La revisión visual no es una prueba formal de convergencia.
+
+### 4.2. Distribución y rango de urea
+
+```{r}
+#| label: distribucion-urea
+#| fig-cap: "Urea observada (0, azul) y urea imputada en las tres celdas faltantes (1–20, naranja)."
+dist_urea <- rbind(
+  data.frame(Imputacion = 0, Urea = base$urea[!is.na(base$urea)], Tipo = "Observada"),
+  do.call(rbind, lapply(seq_along(completadas), function(i) {
+    data.frame(Imputacion = i, Urea = 2^completadas[[i]]$log_urea[is.na(datos$log_urea)], Tipo = "Imputada")
+  })))
+ggplot(dist_urea, aes(factor(Imputacion), Urea, fill = Tipo)) +
+  geom_boxplot(outlier.size = 0.8, linewidth = 0.35) +
+  scale_fill_manual(values = c(Observada = "#277B8F", Imputada = "#BE613D")) +
+  labs(x = "Imputación (0 = valores observados)", y = "Urea: escala original del archivo", fill = NULL) +
+  theme(legend.position = "bottom")
+u_obs <- base$urea[!is.na(base$urea)]
+u_imp <- unlist(lapply(completadas, function(d) 2^d$log_urea[is.na(datos$log_urea)]))
+kable(data.frame(Conjunto = c("Observado", "Imputado: todas las versiones"),
+                 Minimo = numero(c(min(u_obs), min(u_imp))),
+                 Maximo = numero(c(max(u_obs), max(u_imp)))),
+      caption = "Rangos de urea después de volver a la escala original")
+```
+
+La caja azul resume 259 valores; cada caja naranja solo tres. Sus formas no son directamente comparables como si tuvieran igual tamaño. PMM toma donantes observados y mantiene el rango de esos valores; no garantiza una recuperación exacta del dato perdido. No se eliminaron valores extremos por su apariencia en el gráfico.
+
+### 4.3. Hipertensión observada e imputada
+
+```{r}
+#| label: hipertension-imputada
+falta_h <- is.na(datos$hipertension)
+prop_imp <- vapply(completadas, function(d) mean(d$hipertension[falta_h] == "Sí"), numeric(1))
+prop_total <- vapply(completadas, function(d) mean(d$hipertension == "Sí"), numeric(1))
+kable(data.frame(
+  Conjunto = c("Solo observados", "Solo imputados", "Conjuntos completados"),
+  Denominador = c(sum(!falta_h), sum(falta_h), nrow(datos)),
+  Porcentaje_Si = numero(100 * c(mean(datos$hipertension[!falta_h] == "Sí"), mean(prop_imp), mean(prop_total))),
+  Rango_entre_imputaciones = c("No corresponde",
+    paste0(numero(100 * min(prop_imp)), "–", numero(100 * max(prop_imp)), " %"),
+    paste0(numero(100 * min(prop_total)), "–", numero(100 * max(prop_total)), " %"))),
+  row.names = FALSE, caption = "Hipertensión: resumen de categorías observadas e imputadas")
+```
+
+Entre los cuatro valores imputados, la proporción de Sí cambia en pasos de 25 puntos porcentuales. Por eso puede variar mucho entre imputaciones aunque cambie poco el porcentaje sobre los 262 registros. El rango entre imputaciones no es un IC del 95 % y las categorías generadas no son confirmaciones clínicas.
+
+## 5. Aplicación posterior: regresiones logísticas combinadas
+
+Se modela la pertenencia al grupo caso, usando control como referencia. Se incluyen edad, sexo, urea e hipertensión. Las proporciones 131/262 son parte de la composición caso/control y no estiman prevalencia poblacional. No se interpreta el modelo como riesgo absoluto.
+
+```{r}
+#| label: regresion-combinada
+modelos <- with(imputados, glm(grupo ~ edad10 + sexo + log_urea + hipertension, family = binomial()))
+stopifnot(all(vapply(modelos$analyses, function(m) m$converged, logical(1))))
+combinado <- mice::pool(modelos)
+resultado <- summary(combinado, conf.int = TRUE, exponentiate = TRUE)
+terminos <- c("edad10", "sexoMasculino", "log_urea", "hipertensionSí")
+contrastes <- c("Edad: +10 años", "Masculino frente a femenino", "Duplicación de urea", "Hipertensión: Sí frente a No")
+filas <- match(terminos, resultado$term)
+stopifnot(!anyNA(filas))
+tabla_modelo <- data.frame(Contraste = contrastes, OR_ajustada = numero(resultado$estimate[filas]),
+  IC95 = paste0(numero(resultado$conf.low[filas]), "–", numero(resultado$conf.high[filas])),
+  Valor_p = valor_p(resultado$p.value[filas]))
+kable(tabla_modelo, row.names = FALSE, caption = "OR combinadas: pertenencia al grupo caso, ajustada por los otros predictores")
+```
+
+`with()` ajusta un modelo por imputación y `pool()` combina sus coeficientes e incertidumbre mediante las reglas de Rubin. No se concatenan las veinte bases como si fueran 5 240 registros independientes. La combinación se realiza en la escala logística y después se exponencia para obtener OR.
+
+```{r}
+#| label: interpretaciones
+#| results: asis
+for (i in seq_along(terminos)) {
+  j <- filas[i]
+  decision <- if (resultado$p.value[j] < 0.05) "Se encuentra evidencia de asociación al nivel 0,05." else
+    "No se encuentra evidencia suficiente de asociación al nivel 0,05."
+  cat("- **", contrastes[i], ":** OR = ", numero(resultado$estimate[j]), "; IC 95 % ",
+      tabla_modelo$IC95[i], "; p = ", valor_p(resultado$p.value[j]), ". ", decision, "\n\n", sep = "")
+}
+```
+
+Las OR comparan odds, no probabilidades directamente. Un intervalo que incluye 1 es compatible con ausencia de asociación; no demuestra que la asociación sea exactamente nula. En este modelo ninguno de los cuatro predictores presenta evidencia suficiente al nivel 0,05. No se cambiaron las variables para buscar significación. Estas asociaciones no establecen causalidad.
+
+```{r}
+#| label: comparar-casos-completos
+modelo_cc <- glm(grupo ~ edad10 + sexo + log_urea + hipertension,
+                 data = datos[completos, ], family = binomial())
+stopifnot(modelo_cc$converged)
+b <- coef(modelo_cc)[terminos]
+se <- sqrt(diag(vcov(modelo_cc)))[terminos]
+fmi <- combinado$pooled$fmi[match(terminos, combinado$pooled$term)]
+kable(data.frame(Contraste = contrastes,
+  OR_casos_completos = numero(exp(b)),
+  IC95_casos_completos = paste0(numero(exp(b - qnorm(0.975) * se)), "–", numero(exp(b + qnorm(0.975) * se))),
+  OR_imputada = tabla_modelo$OR_ajustada, IC95_imputada = tabla_modelo$IC95,
+  FMI = numero(fmi, 3)), row.names = FALSE,
+  caption = "Casos completos (255) e imputación múltiple (20 conjuntos de 262 registros)")
+```
+
+Los intervalos de casos completos son de Wald; los combinados incorporan incertidumbre de imputación y grados de libertad ajustados. La FMI resume información faltante para cada coeficiente y no equivale al porcentaje de celdas vacías. Los resultados de ambas estrategias no muestran evidencia suficiente de asociación para las variables elegidas. Su semejanza no demuestra MAR ni ausencia de sesgo.
+
+## 6. Conclusiones y limitaciones
+
+1.  Se detectaron siete celdas faltantes en las cinco variables seleccionadas: tres de urea y cuatro de hipertensión. Se conservaron los 262 registros y el archivo original.
+2.  MICE generó 20 conjuntos completos con PMM para urea y regresión logística para hipertensión, manteniendo los valores observados.
+3.  La exploración mostró variación entre imputaciones. Las cajas y proporciones de valores imputados deben interpretarse teniendo en cuenta sus tamaños muy pequeños: tres y cuatro observaciones, respectivamente.
+4.  Las regresiones combinadas no aportaron evidencia suficiente de asociación de edad, sexo, urea o hipertensión con pertenencia al grupo caso, al nivel 0,05. Esto no demuestra ausencia de relación ni permite concluir causalidad.
+5.  El análisis depende de MAR y de la especificación de los modelos. No se rellenaron ausencias estructurales de las complicaciones. El muestreo caso/control impide interpretar la proporción de casos como prevalencia de la población.
+
+## 7. Fuentes
+
+- Base asignada al grupo: complicaciones_pie_diab.csv.
+- [Grabación del sábado 28 de noviembre de 2026](https://upsjb-edu-pe.zoom.us/rec/play/nsYYw6SJE2IZ938WYCuJqe8bEHVFEGZuRR5oiAXkuJZYxgzbyd938fOQmms9uiEXz3plRjvUJNtZUnXm.scHwGn-2VXy4gq7h).
+- [Guía de clase: 14_imput_mice.qmd](https://github.com/KJPaez1/Basic_Stat_Methods/blob/main/scripts/14_imput_mice.qmd).
+- [MICE: argumentos y métodos](https://amices.org/mice/reference/mice.html).
+- [PMM](https://amices.org/mice/reference/mice.impute.pmm.html).
+- [Combinación de estimaciones](https://amices.org/mice/reference/pool.html).

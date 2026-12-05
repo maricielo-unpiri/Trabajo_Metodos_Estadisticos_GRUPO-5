@@ -1,0 +1,151 @@
+---
+Title: "pc3 pie diabetico"
+author:
+"Usuriaga Felix Karla Isabel"
+"Humpiri Calla Marycielo Nelly"
+"Tambraico Castro Hugo"
+"Calderon Chancas Erika Milagros"
+format: html
+editor: visual
+---
+
+# PC3 - Actividad 1
+
+## PASO 1: Cargar los paquetes necesarios
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary)
+library(car)
+library(MASS, exclude = "select")
+library(brant)
+library(pROC)
+library(ResourceSelection)
+```
+
+## PASO 2: Importar la dataset asignada
+
+```{r}
+pie_diabetico <- import(here("data", "complicaciones_pie_diab.csv"))
+```
+
+## PASO 3: Regresión logística binaria
+
+```{r}
+# Preparar las variables (niveles de referencia; las celdas vacías pasan a NA)
+pie_diabetico <- pie_diabetico |>
+  mutate(grupo = factor(grupo, levels = c("control", "caso")),
+         `hipertensión` = factor(`hipertensión`, levels = c("No", "Sí")),
+         dislipidemia = factor(dislipidemia, levels = c("No", "Sí")),
+         enf_renal = factor(enf_renal, levels = c("No", "Sí")),
+         imc = ifelse(imc < 10, NA, imc))
+```
+
+```{r}
+mod_log <- glm(grupo ~ edad + sexo + `hipertensión` + dislipidemia +
+                 enf_renal + imc + urea,
+               data = pie_diabetico, family = binomial)
+```
+
+```{r}
+summary(mod_log)
+```
+
+```{r}
+nobs(mod_log)
+```
+
+```{r}
+# Tabla de OR con IC 95%
+tbl_regression(mod_log, exponentiate = TRUE)
+```
+
+```{r}
+# Evaluación del modelo
+vif(mod_log)
+hoslem.test(mod_log$y, fitted(mod_log), g = 10)
+auc(roc(mod_log$y, fitted(mod_log)))
+```
+
+#### Hipótesis
+
+- H0: ninguna de las variables predictoras se asocia con pertenecer al grupo caso (β = 0; OR = 1).
+
+- H1: al menos una de las variables predictoras se asocia con pertenecer al grupo caso (β ≠ 0; OR ≠ 1).
+
+#### Interpretación
+
+Se analizaron 230 pacientes, ya que 32 fueron excluidos por datos faltantes. Ninguna de las variables mostró asociación estadísticamente significativa con pertenecer al grupo caso. La edad (OR = 0,99; IC 95%: 0,97 a 1,01; p = 0,436), el sexo masculino (OR = 0,94; IC 95%: 0,55 a 1,62; p = 0,830), la hipertensión (OR = 1,25; IC 95%: 0,67 a 2,34; p = 0,478), la enfermedad renal (OR = 0,82; IC 95%: 0,42 a 1,59; p = 0,556), el IMC (OR = 1,00; IC 95%: 0,96 a 1,04; p = 0,998) y la urea (OR = 1,00; IC 95%: 0,99 a 1,01; p = 0,476) tuvieron valores p mayores a 0,05 e intervalos de confianza que incluyen el 1. La dislipidemia presentó el OR más alto (1,50; IC 95%: 0,84 a 2,72; p = 0,174), lo que indica 50% más odds de pertenecer al grupo caso en los pacientes con dislipidemia, pero esta diferencia no fue significativa.
+
+Respecto al modelo, la devianza disminuyó de 317,73 a 313,08, una diferencia pequeña que corresponde a un valor p cercano a 0,70, por lo que el conjunto de variables no explica la pertenencia al grupo caso mejor que un modelo sin predictoras. Los VIF estuvieron entre 1,07 y 1,27, por lo que no hay multicolinealidad. La prueba de Hosmer y Lemeshow indicó un ajuste adecuado (χ² = 10,13; gl = 8; p = 0,256). El área bajo la curva ROC fue de 0,59, lo que muestra una capacidad discriminativa pobre, cercana a la del azar.
+
+#### Conclusión
+
+No se rechaza H0. En este modelo, la edad, el sexo, la hipertensión, la dislipidemia, la enfermedad renal, el IMC y la urea no se asociaron de forma significativa con pertenecer al grupo caso. El modelo tuvo un ajuste adecuado, pero una capacidad discriminativa pobre (AUC = 0,59). Esto sugiere que los casos y los controles son similares en estas características, aunque también podría deberse a la pérdida de observaciones por datos faltantes.
+
+## PASO 4: REGRESIÓN LOGÍSTICA ORDINAL
+
+```{r}
+# Crear la variable ordinal a partir del IMC
+pie_diabetico <- pie_diabetico |>
+  mutate(estado_nutricional = cut(imc,
+                                  breaks = c(-Inf, 25, 30, Inf),
+                                  labels = c("Normal o bajo peso",
+                                             "Sobrepeso",
+                                             "Obesidad"),
+                                  right = FALSE,
+                                  ordered_result = TRUE))
+
+```
+
+```{r}
+table(pie_diabetico$estado_nutricional)
+```
+
+```{r}
+mod_ord <- polr(estado_nutricional ~ edad + sexo + grupo +
+                  `hipertensión` + dislipidemia,
+                data = pie_diabetico, Hess = TRUE)
+```
+
+```{r}
+summary(mod_ord)
+```
+
+```{r}
+# Valores p
+ctabla <- coef(summary(mod_ord))
+cbind(ctabla, p_valor = pnorm(abs(ctabla[, "t value"]), lower.tail = FALSE) * 2)
+```
+
+```{r}
+# OR con IC 95%
+exp(cbind(OR = coef(mod_ord), confint(mod_ord)))
+```
+
+```{r}
+# Supuesto de odds proporcionales
+brant(mod_ord)
+```
+
+#### Hipótesis
+
+- H0: ninguna de las variables predictoras se asocia con la categoría de estado nutricional (β = 0; OR = 1).
+
+- H1: al menos una de las variables predictoras se asocia con la categoría de estado nutricional (β ≠ 0; OR ≠ 1).
+
+#### Interpretación
+
+El modelo incluyó 238 pacientes, ya que 24 fueron excluidos por datos faltantes. El estado nutricional se distribuyó en 74 pacientes con peso normal o bajo peso, 81 con sobrepeso y 106 con obesidad.
+
+La hipertensión y la dislipidemia se asociaron de forma significativa con el estado nutricional. Los pacientes con hipertensión tuvieron 1,89 veces las odds de ubicarse en una categoría superior de estado nutricional frente a quienes no la tenían (OR = 1,89; IC 95%: 1,10 a 3,26; p = 0,021), es decir, 89% más odds de presentar sobrepeso u obesidad. Los pacientes con dislipidemia tuvieron 3,10 veces las odds (OR = 3,10; IC 95%: 1,79 a 5,43; p \< 0,001), lo que equivale a 210% más odds. En ambos casos el intervalo de confianza no incluye el 1.
+
+La edad (OR = 1,00; IC 95%: 0,98 a 1,02; p = 0,905), el sexo masculino (OR = 0,70; IC 95%: 0,42 a 1,15; p = 0,159) y el grupo caso (OR = 1,19; IC 95%: 0,73 a 1,94; p = 0,482) no mostraron asociación significativa, pues sus valores p son mayores a 0,05 y sus intervalos incluyen el 1.
+
+El supuesto de odds proporcionales se cumplió, ya que la prueba global de Brant no fue significativa (χ² = 3,36; gl = 5; p = 0,65) y ninguna variable por separado alcanzó p \< 0,05. Sin embargo, la prueba advirtió que 8 combinaciones de variables no aparecen en los datos, por lo que este resultado debe tomarse con cautela.
+
+#### Conclusión
+
+Se rechaza H0 para la hipertensión y la dislipidemia, que se asociaron con mayores odds de pertenecer a una categoría superior de estado nutricional, siendo la dislipidemia la de mayor magnitud. No se rechaza H0 para la edad, el sexo y el grupo. El modelo cumplió el supuesto de odds proporcionales, aunque con la limitación indicada por la prueba de Brant. Por el diseño del estudio, los resultados muestran asociación y no permiten afirmar causalidad.

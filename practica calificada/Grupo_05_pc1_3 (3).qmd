@@ -1,0 +1,333 @@
+---
+title: "Estadística descriptiva: complicaciones del pie diabético"
+Alumno: 
+- Usuriaga Felix Karla Isabel
+- Humpiri Calla Marycielo Nelly
+- Tambraico castro hugo
+- Calderon Chancas Erika Milagros 
+- Zurita Martinez Lexmy Giovana
+---
+
+# 1 Los paquetes y el dataset para esta sesión
+
+```{r}
+install.packages("finalfit")
+install.packages("flextable")
+install.packages("gtsummary")
+```
+
+```{r}
+library(tidyverse)
+library(here)
+library(rio)
+library(gtsummary)
+library(finalfit)
+library(flextable)
+```
+
+```{r}
+data_pie = import(here("data_para_estudiantes", "complicaciones_pie_diab.csv"),
+                  na.strings = c("", "NA"))
+```
+
+# 2 Resumen de datos
+
+La estadística descriptiva resume los datos mediante frecuencias, medidas numéricas y gráficos. En esta base se comparan las categorías originales `caso` y `control` de la variable `grupo`. El archivo no aporta una definición detallada de esos grupos; se conservan sus etiquetas sin interpretarlas como presencia o ausencia de diabetes.
+
+## 2.1 Tipos de variables
+
+Las variables categóricas representan categorías: `grupo` y `sexo` son ejemplos nominales. Las ordinales tienen un orden natural. Las numéricas pueden ser discretas, como `num_comorbilidades`, o continuas, como `imc`. La edad se registra en años enteros. Para los ejercicios de agrupación se utiliza `sexo`, una variable ya existente, sin crear cortes de edad nuevos.
+
+# 3 El "paso 0" del análisis descriptivo
+
+Antes de resumir, revisar tipos, dimensiones, valores faltantes y posibles anomalías.
+
+```{r}
+str(data_pie)
+dim(data_pie)
+colSums(is.na(data_pie))
+```
+
+La base tiene **262 registros y 28 variables**. `id` contiene el mismo valor en todas las filas, por lo que no sirve para identificar registros únicos. No se eliminan filas por ese motivo. Hay valores de IMC de 3 y 84 y una presión sistólica de 15 que requieren contrastarse con la fuente; no se corrigen ni eliminan sin respaldo. Para las medidas principales se usa edad. En úlcera y otras complicaciones aparecen 131 valores faltantes; no se convierten en respuestas No.
+
+# 4 Resumen de variables categóricas
+
+La frecuencia absoluta cuenta registros por categoría. `useNA = "ifany"` muestra los faltantes cuando existen.
+
+```{r}
+table(data_pie$grupo, useNA = "ifany")
+```
+
+La frecuencia relativa es $f_i/n$ y el porcentaje es $100f_i/n$.
+
+```{r}
+prop.table(table(data_pie$grupo, useNA = "ifany"))
+```
+
+Hay **131 casos (50%) y 131 controles (50%)**. Estos porcentajes describen la composición de la base; no estiman prevalencia poblacional.
+
+```{r}
+data_pie |>
+  count(grupo, sort = TRUE)
+```
+
+También revisamos la variable `ulcera`, que sí tiene faltantes. Al incluir `NA` en la tabla, el denominador de las proporciones es el total de 262 registros.
+
+```{r}
+prop.table(table(data_pie$ulcera, useNA = "ifany"))
+```
+
+```{r}
+data_pie |>
+  count(ulcera, sort = TRUE)
+```
+
+Se observan **112 No, 19 Sí y 131 NA**. Los 131 controles no tienen registro de úlcera. La ausencia de registro no demuestra ausencia de úlcera. Se conserva el dato faltante sin imputarlo. Al importar, las celdas vacías se reconocen expresamente como `NA`.
+
+# 5 Resumen de variables continuas
+
+## 5.1 Media
+
+La media es la suma de los valores dividida por el número de observaciones disponibles: $\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i$. `na.rm = TRUE` excluye faltantes del cálculo, sin sustituirlos por cero.
+
+```{r}
+mean(data_pie$edad, na.rm = TRUE)
+```
+
+La edad promedio es **62.52 años**, calculada con 262 valores disponibles.
+
+## 5.2 La desviación estándar
+
+La desviación estándar muestral mide dispersión alrededor de la media: $s=\sqrt{\frac{\sum_{i=1}^{n}(x_i-\bar{x})^2}{n-1}}$. Se expresa en las mismas unidades de la variable.
+
+```{r}
+sd(data_pie$edad, na.rm = TRUE)
+```
+
+La desviación estándar de edad es **12.50 años**.
+
+## 5.3 Otras medidas de resumen
+
+La mediana es el valor central de los datos ordenados; con un número par de datos, se promedian los dos centrales. El rango es máximo menos mínimo. El rango intercuartílico es $RIC=Q_3-Q_1$.
+
+```{r}
+median(data_pie$edad, na.rm = TRUE)
+```
+
+```{r}
+min(data_pie$edad, na.rm = TRUE)
+max(data_pie$edad, na.rm = TRUE)
+```
+
+```{r}
+IQR(data_pie$edad, na.rm = TRUE)
+```
+
+La mediana es **62 años**, el mínimo 33 y el máximo 95. El RIC es **17 años** (71 menos 54) y el rango es 62 años.
+
+## 5.4 ¿Mediana o media? ¿Desviación estándar o rango intercuartílico?
+
+La distribución normal está definida por su media $\mu$ y desviación estándar $\sigma$:
+
+$$\Pr(a<X\le b)=\int_a^b\frac{1}{\sqrt{2\pi}\sigma}e^{-\frac12\left(\frac{x-\mu}{\sigma}\right)^2}\,dx$$
+
+La media y la desviación estándar son útiles para distribuciones aproximadamente simétricas sin extremos dominantes. La mediana y el RIC son menos sensibles a extremos. Un histograma ayuda a examinar la forma, pero por sí solo no prueba normalidad.
+
+```{r}
+par(mfrow = c(1, 2))
+hist(data_pie$edad, main = "Edad", xlab = "Años")
+hist(data_pie$urea, main = "Urea registrada", xlab = "Valor registrado")
+par(mfrow = c(1, 1))
+```
+
+```{r}
+mean(data_pie$edad, na.rm = TRUE)
+```
+
+```{r}
+median(data_pie$edad, na.rm = TRUE)
+```
+
+```{r}
+mean(data_pie$urea, na.rm = TRUE)
+```
+
+```{r}
+median(data_pie$urea, na.rm = TRUE)
+```
+
+En edad, media y mediana son próximas (62.52 y 62). En urea, la media es 44.43 y la mediana 38, con máximo de 236 y tres faltantes. Se muestran los valores registrados sin asignar unidades que el CSV no documenta.
+
+## 5.5 La función `summary()`
+
+`summary()` reúne mínimo, cuartiles, mediana, media, máximo y número de faltantes cuando existen. El primer y tercer cuartil son límites; su diferencia es el RIC.
+
+```{r}
+summary(data_pie$edad)
+```
+
+# 7 Resumen por otra variable
+
+`group_by()` forma subgrupos y `summarise()` calcula resúmenes dentro de ellos. Primero contamos por sexo y calculamos porcentajes respecto de la base completa.
+
+```{r}
+data_pie |>
+  group_by(sexo) |>
+  summarise(n_observ = n(),
+            porcentaje = n_observ / nrow(data_pie) * 100)
+```
+
+Calculamos edad promedio por grupo.
+
+```{r}
+data_pie |>
+  group_by(grupo) |>
+  summarise(promedio = mean(edad, na.rm = TRUE))
+```
+
+Luego agrupamos por dos variables: grupo y sexo.
+
+```{r}
+data_pie |>
+  group_by(grupo, sexo) |>
+  summarise(promedio = mean(edad, na.rm = TRUE), .groups = "drop")
+```
+
+Podemos calcular varias medidas en una misma tabla.
+
+```{r}
+data_pie |>
+  group_by(grupo, sexo) |>
+  summarise(promedio_edad = mean(edad, na.rm = TRUE),
+            DE = sd(edad, na.rm = TRUE),
+            max_edad = max(edad, na.rm = TRUE), .groups = "drop")
+```
+
+También podemos seleccionar grupos dentro de cada cálculo para presentar sus resultados en columnas.
+
+```{r}
+data_pie |>
+  group_by(sexo) |>
+  summarise(max_edad_caso = max(edad[grupo == "caso"], na.rm = TRUE),
+            max_edad_control = max(edad[grupo == "control"], na.rm = TRUE),
+            prom_edad_caso = mean(edad[grupo == "caso"], na.rm = TRUE),
+            prom_edad_control = mean(edad[grupo == "control"], na.rm = TRUE))
+```
+
+`filter()` selecciona filas. En este ejemplo se calculan los percentiles 25, 50 y 75 de edad entre los casos, separados por sexo.
+
+```{r}
+data_pie |>
+  filter(grupo == "caso") |>
+  group_by(sexo) |>
+  summarise(p25 = quantile(edad, 0.25, na.rm = TRUE),
+            p50 = quantile(edad, 0.50, na.rm = TRUE),
+            p75 = quantile(edad, 0.75, na.rm = TRUE))
+```
+
+`across()` aplica varias funciones a las columnas indicadas en `.cols`. Las funciones se especifican en `.fns`.
+
+```{r}
+data_pie |>
+  group_by(grupo) |>
+  summarise(across(c(edad, num_comorbilidades, urea),
+                   list(promedio = ~mean(.x, na.rm = TRUE),
+                        DE = ~sd(.x, na.rm = TRUE),
+                        maximo = ~max(.x, na.rm = TRUE))))
+```
+
+`where(is.numeric)` permite seleccionar columnas numéricas. Delimitamos antes las variables de interés: `id` no es una medida y las complicaciones tienen faltantes que no deben interpretarse como ceros.
+
+```{r}
+data_pie |>
+  select(grupo, edad, num_comorbilidades, urea) |>
+  group_by(grupo) |>
+  summarise(across(where(is.numeric),
+                   list(promedio = ~mean(.x, na.rm = TRUE),
+                        DE = ~sd(.x, na.rm = TRUE),
+                        maximo = ~max(.x, na.rm = TRUE))))
+```
+
+# 8 Una pausa para hablar sobre el `select()`
+
+`select()` selecciona columnas; `filter()` selecciona filas. A continuación se seleccionan ocho variables para construir la tabla descriptiva.
+
+# 9 La "Tabla 1" con el paquete de `gtsummary`
+
+La Tabla 1 describe las características de la muestra. `tbl_summary()` resume variables numéricas y categóricas e indica los faltantes. Se muestran los resúmenes continuos como mediana (Q1, Q3). Las unidades no documentadas se presentan como valores registrados.
+
+```{r}
+data_pie |>
+  select(edad, sexo, num_comorbilidades, tiempo_de_enfermedad,
+         hb1ac, urea, ulcera, grupo) |>
+  tbl_summary(type = c(num_comorbilidades, tiempo_de_enfermedad,
+                       hb1ac, urea) ~ "continuous", missing = "ifany")
+```
+
+El argumento `by` divide el resumen según grupo.
+
+```{r}
+data_pie |>
+  select(edad, sexo, num_comorbilidades, tiempo_de_enfermedad,
+         hb1ac, urea, ulcera, grupo) |>
+  tbl_summary(by = grupo,
+              type = c(num_comorbilidades, tiempo_de_enfermedad,
+                       hb1ac, urea) ~ "continuous", missing = "ifany")
+```
+
+Configuramos el idioma y el estilo del ejemplo de clase.
+
+```{r}
+theme_gtsummary_language(language = "es")
+theme_gtsummary_journal(journal = "jama")
+```
+
+Las etiquetas facilitan la lectura sin cambiar los valores. `ff_label()` agrega etiquetas y `fct_recode()` cambia las etiquetas de las categorías. Se conserva `hb1ac`, el nombre exacto del CSV.
+
+```{r}
+data_pie_0 = data_pie |>
+  mutate(
+    edad = ff_label(edad, "Edad (años)"),
+    sexo = as.factor(sexo) |>
+      fct_relevel("Femenino", "Masculino") |> ff_label("Sexo"),
+    grupo = as.factor(grupo) |>
+      fct_recode("Caso" = "caso", "Control" = "control") |>
+      fct_relevel("Caso", "Control") |> ff_label("Grupo"),
+    num_comorbilidades = ff_label(num_comorbilidades, "Número de comorbilidades"),
+    tiempo_de_enfermedad = ff_label(tiempo_de_enfermedad, "Tiempo de enfermedad (valor registrado)"),
+    hb1ac = ff_label(hb1ac, "hb1ac (valor registrado)"),
+    urea = ff_label(urea, "Urea (valor registrado)"),
+    ulcera = as.factor(ulcera) |>
+      fct_relevel("No", "Sí") |> ff_label("Úlcera")
+  )
+```
+
+Generamos la tabla con las etiquetas nuevas. En úlcera se muestran ambas respuestas y los faltantes. Los porcentajes de cada respuesta se calculan entre los registros no faltantes del grupo.
+
+```{r}
+data_pie_0 |>
+  select(edad, sexo, num_comorbilidades, tiempo_de_enfermedad,
+         hb1ac, urea, ulcera, grupo) |>
+  tbl_summary(by = grupo,
+              type = list(c(num_comorbilidades, tiempo_de_enfermedad,
+                            hb1ac, urea) ~ "continuous", ulcera ~ "categorical"),
+              missing = "ifany", missing_text = "Sin registro")
+```
+
+Añadimos el encabezado de grupo y una columna con toda la muestra.
+
+```{r}
+tabla_1 = data_pie_0 |>
+  select(edad, sexo, num_comorbilidades, tiempo_de_enfermedad,
+         hb1ac, urea, ulcera, grupo) |>
+  tbl_summary(by = grupo,
+              type = list(c(num_comorbilidades, tiempo_de_enfermedad,
+                            hb1ac, urea) ~ "continuous", ulcera ~ "categorical"),
+              statistic = all_continuous() ~ "{median} ({p25}, {p75})",
+              missing = "ifany", missing_text = "Sin registro") |>
+  modify_spanning_header(all_stat_cols() ~ "**Grupo**") |>
+  add_overall()
+tabla_1
+```
+
+Los faltantes reducen el número de valores disponibles por variable. La tabla describe asociaciones y distribuciones observadas, sin establecer causas. La comparación de úlcera está limitada por sus faltantes.

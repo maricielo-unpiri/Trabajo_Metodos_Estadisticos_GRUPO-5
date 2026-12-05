@@ -1,0 +1,103 @@
+
+
+title: "Practica calificada 1"
+
+author: "Grupo 05"
+
+Nombres:
+
+1.Tambraico Castro Hugo.
+2.Usuriaga Felix Karla
+3.Calderon Chancas Erika Milagros.
+4.Humpiri Calla Marycielo Nelly.
+5.Zurita Martinez Lexmy Giovana.
+
+Fecha:06/09/2026
+
+INICIO DE LA PRACTICA CALIFICA 1
+
+6.1 Media, mediana y desviación estándar
+
+```{r}
+datos <- c(11, 16, 22, 27, 33, 41)
+
+media <- mean(datos)
+mediana <- median(datos)
+desviacion <- sd(datos)
+
+print(media)
+print(mediana)
+print(desviacion)
+```
+6.2 Crear un data frame y seleccionar una columna
+
+```{r}
+nombres <- c("Valeria", "Mateo", "Camila", "Sebastian")
+edades <- c(18, 20, 22, 24)
+
+df <- data.frame(nombres, edades)
+columna_edades <- df$edades
+
+print(columna_edades)
+```
+6.3 Filtrar valores mayores a un número
+
+```{r}
+x <- c(9, 17, 23, 31, 14, 28, 40)
+
+mayores_20 <- x[x > 20]
+
+print(mayores_20)
+```
+6.4 Números aleatorios y varianza
+
+```{r}
+aleatorios <- runif(20, min = 5, max = 60)
+
+varianza <- var(aleatorios)
+
+print(varianza)
+```
+6.5 Gráfico simple
+
+```{r}
+valores <- c(18, 12, 26, 21, 34)
+
+plot(valores, type = "o", col = "green", lwd = 2)
+```
+6.6 Cinco ejercicios estadísticos
+
+6.6.1 Media
+```{r}
+x <- c(14, 18, 22, 26, 30)
+mean(x)
+```
+La media es el promedio de los valores de un conjunto de datos.
+
+6.6.2 Mediana
+```{r}
+x <- c(9, 13, 17, 24, 32)
+median(x)
+```
+La mediana corresponde al valor que ocupa la posición central después de ordenar los datos.
+
+6.6.3 Rango
+```{r}
+x <- c(4, 11, 19, 27, 38)
+max(x) - min(x)
+```
+El rango mide la amplitud de los datos mediante la diferencia entre el valor máximo y el mínimo.
+
+6.6.4 Varianza
+```{r}
+x <- c(12, 19, 26, 33, 40)
+var(x)
+```
+La varianza permite medir la dispersión de los valores respecto a la media.
+
+6.6.5 Desviación estándar
+```{r}
+x <- c(6, 14, 22, 30, 38)
+sd(x)
+```
+La desviación estándar expresa cuánto se dispersan los datos alrededor de su media.
