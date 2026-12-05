@@ -8,39 +8,44 @@
 > **Grupo:** Grupo 5  
 
 ## Descripción del proyecto
-Repositorio en GitHub destinado a la documentación reproducible del proceso de análisis estadístico de datos clínicos y epidemiológicos mediante **R**, **RStudio** y **Quarto**. Reúne el análisis de agrupamiento (**PC 4.1**) e imputación múltiple de datos faltantes con MICE (**PC 4.2**) sobre **`complicaciones_pie_diab.csv`** (262 registros: 131 casos y 131 controles), además de un módulo complementario de visualización sobre **anemia infantil en niños de Cusco** (6 a 35 meses, base INS/MINSA 2023).
+Repositorio en GitHub destinado a la documentación reproducible del análisis estadístico de datos clínicos y epidemiológicos mediante **R**, **RStudio** y **Quarto**. Este trabajo integra el desarrollo realizado a lo largo de **tres semanas** del curso:
+
+- **Cohorte clínica principal (`complicaciones_pie_diab.csv`):** 262 registros (131 casos y 131 controles) donde se aplican técnicas de agrupamiento no supervisado (**PC 4.1**) e imputación múltiple con MICE (**PC 4.2**, imputando `urea` e `hipertensión` y manteniendo sin imputar las complicaciones que no corresponden al grupo control).
+- **Módulo complementario de investigación (`Anemia infantil en niños de Cusco`):** Análisis exploratorio, visual y muestral sobre niños de 6 a 35 meses en Cusco (base oficial INS/MINSA 2023), desarrollado de forma progresiva en tres etapas (**Semana 1**, **Semana 5** y **Semana 6**).
 
 ## Objetivo general
-Sistematizar los procedimientos de análisis estadístico descriptivo, visual, de agrupamiento e imputación múltiple en documentos reproducibles para facilitar la organización, interpretación y verificación de los resultados.
+Sistematizar los procedimientos de análisis estadístico descriptivo, visual, muestral, de agrupamiento e imputación múltiple en documentos reproducibles, asegurando orden, interpretación clínica y trazabilidad en GitHub.
 
 ## Objetivos específicos
-- Organizar, verificar y preparar las bases de datos clínicas y epidemiológicas en RStudio.
-- Aplicar técnicas de aprendizaje no supervisado (agrupamiento) para identificar perfiles en la cohorte (`PC 4.1`).
-- Diagnosticar patrones de datos faltantes y ejecutar imputación múltiple con MICE (imputando `urea` e `hipertensión`, y manteniendo sin imputar las complicaciones que no corresponden al grupo control) (`PC 4.2`).
-- Elaborar visualizaciones y tablas estadísticas reproducibles (incluyendo el análisis complementario de anemia infantil en Cusco) y documentar su control de versiones en GitHub.
+- Organizar y preparar las bases de datos clínicas (`complicaciones_pie_diab.csv`) y epidemiológicas (anemia infantil en Cusco) en RStudio.
+- Aplicar métodos de agrupamiento no supervisado (jerárquico y K-Means) para identificar perfiles clínicos en la cohorte (`PC 4.1`).
+- Diagnosticar patrones de datos faltantes y ejecutar imputación múltiple mediante MICE sobre `urea` e `hipertensión` (`PC 4.2`).
+- Desarrollar el análisis complementario de anemia infantil en Cusco a lo largo de tres semanas: resumen descriptivo inicial (**Semana 1**), cinco visualizaciones comparativas en `ggplot2` (**Semana 5**) y cálculo de tamaño de muestra con `epiR` (**Semana 6**).
 
-## Metodología
-1. **Organización de datos:** Almacenamiento de las bases en `data/` y `data_anemia/`, junto con la documentación de variables.
-2. **Limpieza y diagnóstico:** Revisión de estructura, verificación de casos y controles y diagnóstico de valores perdidos.
-3. **Análisis de agrupamiento (PC 4.1):** Aplicación de métodos de agrupamiento y evaluación de perfiles clínicos.
-4. **Imputación múltiple (PC 4.2):** Imputación con MICE para `urea` e `hipertensión` preservando la estructura clínica de la cohorte.
-5. **Visualización complementaria (Anemia en Cusco):** Exploración descriptiva y gráficos con `ggplot2` sobre prevalencia, volumen y carga distrital/provincial.
-6. **Reporte reproducible:** Generación de documentos Quarto (`.qmd`), exportación de tablas y gráficos y control de versiones en GitHub.
+## Desarrollo por semanas y prácticas
+
+| Etapa / Semana | Archivo | Base de datos | Qué se realizó en cada punto |
+| :--- | :--- | :--- | :--- |
+| **PC 4.1 (Agrupamiento)** | `grupo_05_pc_4_1.qmd` | `complicaciones_pie_diab.csv` | Estandarización, agrupamiento jerárquico, K-Means, análisis de silueta y perfilamiento clínico |
+| **PC 4.2 (Imputación MICE)** | `grupo_05_pc_4_2.qmd` | `complicaciones_pie_diab.csv` | Patrones de ausencia, prueba MCAR de Little, 20 imputaciones con MICE y análisis de sensibilidad |
+| **Semana 1 (Anemia Cusco)** | `anemia cusco.qmd` | Base INS/MINSA 2023 (Cusco) | Organización de datos (6 a 35 meses), Tabla 1 descriptiva y gráfico inicial de prevalencia provincial |
+| **Semana 5 (Visualización)** | `anemia cusco.qmd` | Base INS/MINSA 2023 (Cusco) | Cinco gráficos en `ggplot2`: Lollipop vs. promedio, barras agrupadas, barras apiladas, burbujas y carga por distrito |
+| **Semana 6 (Diseño muestral)** | `anemia cusco.qmd` | Base INS/MINSA 2023 (Cusco) | Cálculo de tamaño de muestra con `epiR` ($P_y = 20.39\%$, IC 95%, precisión 5% $\rightarrow n = 250$ niños) |
 
 ## Estructura del repositorio
-- **`data/`**: Base clínica principal (`complicaciones_pie_diab.csv`) y datos del curso.
-- **`data_anemia/`**: Base de datos utilizada para el análisis complementario de anemia infantil en Cusco.
-- **`practica calificada/`**: Documentos reproducibles en Quarto (`.qmd`) correspondientes a las prácticas calificadas (`PC 4.1`, `PC 4.2` y análisis de anemia).
-- **`scripts/`**: Códigos auxiliares de apoyo para el procesamiento de datos.
-- **`resultados_tablas/`**: Tablas estadísticas generadas desde R.
-- **`resultados-graficos/`**: Gráficos del análisis principal de pie diabético.
+- **`data/`**: Base clínica principal (`complicaciones_pie_diab.csv`) y archivos de clase.
+- **`data_anemia/`**: Base de datos oficial utilizada para el estudio de anemia infantil en Cusco.
+- **`practica calificada/`**: Documentos Quarto (`.qmd`) y reportes generados de las prácticas calificadas y del análisis de anemia.
+- **`scripts/`**: Scripts y códigos auxiliares de apoyo.
+- **`resultados_tablas/`**: Tablas estadísticas exportadas desde R.
+- **`resultados-graficos/`**: Gráficos del análisis de pie diabético.
 - **`resultados_graficos_anemia/`**: Gráficos generados para el módulo de anemia en Cusco.
-- **[Diccionario de datos](diccionario%20de%20datos.md)**: Descripción de las variables del conjunto de datos.
+- **[Diccionario de datos](diccionario%20de%20datos.md)**: Descripción detallada de las variables utilizadas en el proyecto.
 
 ## Reproducibilidad
-1. Clonar o descargar el repositorio y abrir el proyecto en RStudio.
-2. Verificar que las bases de datos estén ubicadas en `data/` y `data_anemia/` y contar con los paquetes necesarios (`tidyverse`, `here`, `rio`, `readxl`, `knitr`, `gtsummary`, `mice`, `factoextra`, `cluster`, entre otros).
-3. Abrir los archivos `.qmd` y ejecutar **Render** para reproducir los reportes.
+1. Clonar o descargar este repositorio y abrir el proyecto en RStudio.
+2. Verificar que las bases de datos estén dentro de `data/` y `data_anemia/`, y contar con los paquetes de R instalados (`tidyverse`, `readxl`, `here`, `rio`, `knitr`, `gtsummary`, `epiR`, `mice`, `factoextra`, `cluster`).
+3. Abrir los archivos `.qmd` y ejecutar **Render** para reproducir los informes y gráficos.
 
 ## Estado del proyecto
 Completado.
